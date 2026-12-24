@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import socket
 import subprocess
 import sys
@@ -97,7 +98,8 @@ def presets() -> list[Source]:
         Source("downloads", "Downloads", [user_dir("DOWNLOAD", "Downloads")], False, "costuma ser grande e fácil de baixar de novo"),
         Source("holo", "Chave e conversas fixadas do Salas", [cfg / "arasaka-holo"], True, "sem a chave, você perde o nick"),
         Source("arasaka", "Configurações dos apps da Central", arasaka_cfg, True, "Código, Apps do Windows, Máquinas virtuais..."),
-        Source("central", "Dados dos módulos da Central", [cfg / "Arasaka Central" / "module-data"], True, "finanças, macros, jogos..."),
+        Source("central", "Dados dos módulos da Central", [cfg / "Arasaka Central" / "module-data"], True, "finanças, jogos, músicas..."),
+        Source("macros", "Macros e ajustes da IA local", [cfg / "Piphin Macro", cfg / "LLM Local"], True, "os modelos e as conversas da IA ficam na pasta que você escolheu"),
         Source("bridge", "Programas Windows do Apps do Windows", [share / "arasaka-bridge" / "containers"], False, "pode ter vários GB"),
         Source("vms", "Máquinas virtuais do Máquinas virtuais", [share / "arasaka-blackwall" / "machines"], False, "discos de dezenas de GB"),
         Source("ssh", "Chaves SSH e Git", [HOME / ".ssh", HOME / ".gitconfig"], True),
@@ -233,11 +235,36 @@ def _excluded(name: str, is_dir: bool, excludes: list[str]) -> bool:
     return False
 
 
+def long_path(p: Path) -> Path:
+    """No Windows, caminho com mais de 260 letras so abre com o prefixo \\\\?\\ (e a pasta do backup deixa todos mais longos)."""
+    s = str(p)
+    if not WIN or s.startswith("\\\\?\\"):
+        return p
+    s = os.path.abspath(s)
+    return Path("\\\\?\\UNC\\" + s[2:] if s.startswith("\\\\") else "\\\\?\\" + s)
+
+
+def remove_tree(p: Path):
+    """Apaga uma pasta inteira, inclusive arquivos so de leitura (os do .git sao assim) e caminhos longos no Windows."""
+    def again(func, path, _exc):
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        except OSError:
+            pass
+    if WIN:
+        shutil.rmtree(long_path(p), **{"onexc" if sys.version_info >= (3, 12) else "onerror": again})
+    else:
+        shutil.rmtree(p, ignore_errors=True)
+
+
 def py_sync(src: Path, target: Path, link_dest: Path | None, excludes: list[str], on_file=None) -> int:
     """Copia src para target (pasta nova) como o rsync -a --link-dest: o arquivo igual ao da foto anterior
     (mesmo tamanho e data) vira hardlink dela; o resto e copiado com as datas. Disco sem hardlink (FAT/exFAT): copia.
     Devolve o numero de erros."""
     errors = 0
+    src, target = long_path(src), long_path(target)
+    link_dest = long_path(link_dest) if link_dest else None
 
     def one(a: Path, b: Path, prev: Path | None):
         nonlocal errors
@@ -265,7 +292,12 @@ def py_sync(src: Path, target: Path, link_dest: Path | None, excludes: list[str]
         dirs[:] = [d for d in dirs if not _excluded(d, True, excludes) and not os.path.islink(os.path.join(root, d))]
         rel = Path(root).relative_to(src)
         out = target / rel
-        out.mkdir(parents=True, exist_ok=True)
+        try:
+            out.mkdir(parents=True, exist_ok=True)
+        except OSError:                     # uma pasta que nao da para criar nao derruba o backup todo
+            errors += 1
+            dirs[:] = []
+            continue
         for f in files:
             if _excluded(f, False, excludes):
                 continue
@@ -336,12 +368,15 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
         raise RuntimeError("nada selecionado para salvar")
     root = repo_dir(cfg["dest"])
     root.mkdir(parents=True, exist_ok=True)
-    prev = next((s for s in list_snapshots(cfg["dest"]) if s.status == "ok"), None)
+    clean_leftovers(root)
+    # a mais nova, mesmo parcial: o que falta nela e copiado. So com as completas, um arquivo preso todo dia faria cada
+    # backup sair inteiro de novo e encher o disco.
+    prev = next(iter(list_snapshots(cfg["dest"])), None)
     name = time.strftime(STAMP)
     work = root / f".parcial-{name}"
     final = root / name
     if work.exists():
-        shutil.rmtree(work, ignore_errors=True)
+        remove_tree(work)
     work.mkdir()
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log = open(LOG_DIR / f"relic-{name}.log", "w", encoding="utf-8")
@@ -421,15 +456,31 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
 
 
 def prune(cfg: Config):
-    """Mantem so as N fotos mais novas (as parciais nao contam e nunca apagam uma boa)."""
+    """Mantem as N fotos completas mais novas e, das parciais, as que sao mais novas que a ultima completa (no maximo N)."""
     keep = max(1, int(cfg["keep"] or 14))
-    snaps = [s for s in list_snapshots(cfg["dest"]) if s.status == "ok"]
-    for s in snaps[keep:]:
-        shutil.rmtree(s.path, ignore_errors=True)
+    snaps = list_snapshots(cfg["dest"])
+    good = [s for s in snaps if s.status == "ok"]
+    partial = [s for s in snaps if s.status != "ok"]
+    newer = [s for s in partial if not good or s.when > good[0].when]
+    for s in good[keep:] + newer[keep:] + [s for s in partial if s not in newer]:
+        remove_tree(s.path)
+
+
+def clean_leftovers(root: Path):
+    """Apaga pastas .parcial-* de backups interrompidos (PC desligado no meio) ha mais de um dia."""
+    for p in root.glob(".parcial-*"):
+        try:
+            when = time.mktime(time.strptime(p.name[len(".parcial-"):], STAMP))
+        except ValueError:
+            continue
+        if time.time() - when > 86400:
+            remove_tree(p)
 
 
 def delete_snapshot(s: Snapshot):
-    shutil.rmtree(s.path)
+    remove_tree(s.path)
+    if s.path.exists():
+        raise RuntimeError(f"não deu para apagar tudo em {s.path}")
 
 
 def restore(snapshot: Path, inside: Path, target: Path | None = None, on_line=None) -> Path:
@@ -438,16 +489,18 @@ def restore(snapshot: Path, inside: Path, target: Path | None = None, on_line=No
     if target and inside.is_dir():
         dst = target / inside.name
     dst.parent.mkdir(parents=True, exist_ok=True)
+    shown = dst
     if not rsync_ok():
         if not WIN and not os.environ.get("ARASAKA_RELIC_NO_RSYNC"):
             raise RuntimeError("o rsync não está instalado")
+        inside, dst = long_path(inside), long_path(dst)
         if inside.is_dir():
             shutil.copytree(inside, dst, dirs_exist_ok=True, copy_function=shutil.copy2)
         else:
             shutil.copy2(inside, dst)
         if on_line:
-            on_line(f"■ restaurado: {dst}")
-        return dst
+            on_line(f"■ restaurado: {shown}")
+        return shown
     args = ["rsync", "-a", str(inside) + ("/" if inside.is_dir() else ""), str(dst) + ("/" if inside.is_dir() else "")]
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode not in (0, 24):
@@ -509,7 +562,24 @@ def _schedule_windows(on: bool) -> str:
         f"falha ao ligar a agenda: {(r.stderr or r.stdout).strip()[:160]}"
 
 
+def _notify_windows(title: str, body: str):
+    """Notificacao do Windows pelo PowerShell (o texto vai por variavel de ambiente, nunca dentro do comando)."""
+    cmd = ("$m = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime];"
+           "$x = $m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); $t = $x.GetElementsByTagName('text');"
+           "[void]$t.Item(0).AppendChild($x.CreateTextNode($env:RELIC_TITLE)); [void]$t.Item(1).AppendChild($x.CreateTextNode($env:RELIC_BODY));"
+           "$m::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe')"
+           ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], capture_output=True, timeout=30,
+                       env={**os.environ, "RELIC_TITLE": title, "RELIC_BODY": body},
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def notify(title: str, body: str):
+    if WIN:
+        return _notify_windows(title, body)
     if shutil.which("notify-send"):
         subprocess.run(["notify-send", "-a", "Backup", "-i", APP_ID, title, body], capture_output=True)
 
