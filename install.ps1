@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#   Âmbar: instalador Windows
+#   Backup: instalador Windows
 #   Uso:  clique duas vezes em install.bat
 #         (ou: powershell -ExecutionPolicy Bypass -File install.ps1)
 # ============================================================
@@ -15,7 +15,7 @@ function Warn($t) { Write-Host "     !! $t" -ForegroundColor Yellow }
 $script:n = 1
 
 Write-Host ""
-Write-Host "   Âmbar" -ForegroundColor Cyan
+Write-Host "   Backup" -ForegroundColor Cyan
 Write-Host "   Backups com fotos diarias" -ForegroundColor DarkGray
 
 if (-not (Test-Path (Join-Path $Dir 'arasaka_relic\app.py'))) { throw "Arquivos do app nao encontrados em $Dir" }
@@ -79,8 +79,8 @@ if (-not ($up -split ';' | Where-Object { $_ -eq $Bin })) {
 
 # atalhos
 $ws = New-Object -ComObject WScript.Shell
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Âmbar.lnk'
-$desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Âmbar.lnk'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Backup (Central).lnk'
+$desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Backup (Central).lnk'
 foreach ($d in @('Programs', 'Desktop')) {   # o atalho de antes do nome novo
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path ([Environment]::GetFolderPath($d)) 'Arasaka Relic.lnk')
 }
@@ -91,7 +91,7 @@ foreach ($lnk in @($menu, $desk)) {
     $s.Arguments = "`"$launch`""
     $s.WorkingDirectory = $env:USERPROFILE
     if (Test-Path $ico) { $s.IconLocation = $ico }
-    $s.Description = 'Âmbar - Backups com fotos diarias'
+    $s.Description = 'Backup - Backups com fotos diarias'
     $s.Save()
     Move-Item -Force $tmp $lnk
 }
@@ -99,5 +99,5 @@ Ok "atalhos no Menu Iniciar e na Area de Trabalho"
 
 Write-Host ""
 Write-Host " ■ Pronto" -ForegroundColor Cyan
-Write-Host "   Abra 'Âmbar' no Menu Iniciar."
+Write-Host "   Abra 'Backup' no Menu Iniciar."
 Write-Host ""

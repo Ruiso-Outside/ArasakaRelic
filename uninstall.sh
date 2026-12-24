@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Âmbar: desinstalador. Os backups que voce ja fez NAO sao apagados (ficam no destino escolhido).
+# Backup: desinstalador. Os backups que voce ja fez NAO sao apagados (ficam no destino escolhido).
 set -uo pipefail
 APP_ID=arasaka-relic
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/$APP_ID"
@@ -13,4 +13,4 @@ rm -f "$HOME/.local/bin/$APP_ID" "$APPS/$APP_ID.desktop" \
       "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Arasaka/scalable/apps/$APP_ID.svg"
 rm -rf "$DATA/app" "$DATA/venv"
 update-desktop-database -q "$APPS" 2>/dev/null
-echo "■ Âmbar removido. Os seus backups continuam no destino; as configuracoes ficam em ~/.config/$APP_ID."
+echo "■ Backup removido. Os seus backups continuam no destino; as configuracoes ficam em ~/.config/$APP_ID."

@@ -1,4 +1,4 @@
 @echo off
-rem Âmbar: instalador Windows (duplo clique)
+rem Backup: instalador Windows (duplo clique)
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*
 pause

@@ -1,5 +1,5 @@
 """
-Âmbar: interface (PySide6 / Qt 6).
+Backup: interface (PySide6 / Qt 6).
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from .core import APP_NAME, VERSION, Config
 from .kit import Page, Panel, SidebarBrand, button, label, load_fonts, qss, stylesheet, toast_style
 
 EXTRA_QSS = qss("""
-QPlainTextEdit#log { background: #0c2630; border: 1px solid #1d4753; color: #c0d3ce; }
-QListWidget#snaps::item { padding: 12px 10px; border-bottom: 1px solid #163a46; }
+QPlainTextEdit#log { background: #07070f; border: 1px solid #19192d; color: #a9aabd; }
+QListWidget#snaps::item { padding: 12px 10px; border-bottom: 1px solid #121223; }
 QListWidget#snaps::item:selected { background: @accent-soft; }
 """)
 
@@ -43,7 +43,7 @@ class Task(QThread):
 class SnapshotsPage(Page):
     def __init__(self, win):
         super().__init__(win, "Backups", "Cada backup é uma foto completa da data; só o que mudou ocupa espaço novo")
-        self.state = Panel(radius=14)
+        self.state = Panel(radius=8)
         sl = QVBoxLayout(self.state)
         sl.setContentsMargins(18, 14, 18, 14)
         self.status = label("", bold=True)
@@ -253,7 +253,7 @@ class SourcesPage(Page):
 class DestPage(Page):
     def __init__(self, win):
         super().__init__(win, "Destino e agenda", "Onde os backups ficam e quando são feitos")
-        card = Panel(radius=14)
+        card = Panel(radius=8)
         cl = QVBoxLayout(card)
         cl.setContentsMargins(18, 14, 18, 16)
         cl.addWidget(label("Destino", bold=True))
@@ -268,7 +268,7 @@ class DestPage(Page):
         cl.addWidget(self.dest_info)
         self.lay.addWidget(card)
 
-        card2 = Panel(radius=14)
+        card2 = Panel(radius=8)
         c2 = QVBoxLayout(card2)
         c2.setContentsMargins(18, 14, 18, 16)
         c2.addWidget(label("Quantos guardar", bold=True))
@@ -282,14 +282,14 @@ class DestPage(Page):
         c2.addLayout(r2)
         self.lay.addWidget(card2)
 
-        card3 = Panel(radius=14)
+        card3 = Panel(radius=8)
         c3 = QVBoxLayout(card3)
         c3.setContentsMargins(18, 14, 18, 16)
         c3.addWidget(label("Agenda", bold=True))
         self.sched = QCheckBox("Fazer backup todo dia sozinho (se o PC estiver desligado, faz quando ligar)")
         self.sched.toggled.connect(self.toggle_schedule)
         c3.addWidget(self.sched)
-        c3.addWidget(label("Se o destino não estiver conectado na hora, o Âmbar avisa e tenta no dia seguinte.", "muted", wrap=True))
+        c3.addWidget(label("Se o destino não estiver conectado na hora, o Backup avisa e tenta no dia seguinte.", "muted", wrap=True))
         self.lay.addWidget(card3)
         self.lay.addStretch()
 

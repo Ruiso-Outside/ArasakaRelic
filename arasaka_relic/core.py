@@ -1,5 +1,5 @@
 """
-Âmbar: nucleo: backups com rsync em "fotos" (snapshots) com hardlinks.
+Backup: nucleo: backups com rsync em "fotos" (snapshots) com hardlinks.
 
 Cada backup e uma pasta com a data (DESTINO/ArasakaRelic/<pc>/2026-11-19_083000) que parece uma copia completa,
 mas os arquivos que nao mudaram desde o anterior sao hardlinks: so o que mudou ocupa espaco novo.
@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_ID = "arasaka-relic"
-APP_NAME = "Âmbar"
+APP_NAME = "Backup"
 VERSION = "1.1.1"
 
 HOME = Path(os.environ.get("ARASAKA_RELIC_HOME") or Path.home())
@@ -95,11 +95,11 @@ def presets() -> list[Source]:
         Source("videos", "Vídeos", [user_dir("VIDEOS", "Videos")], True),
         Source("desktop", "Área de Trabalho", [user_dir("DESKTOP", "Desktop")], True),
         Source("downloads", "Downloads", [user_dir("DOWNLOAD", "Downloads")], False, "costuma ser grande e fácil de baixar de novo"),
-        Source("holo", "Chave e conversas fixadas da Fogueira", [cfg / "arasaka-holo"], True, "sem a chave, você perde o nick"),
-        Source("arasaka", "Configurações dos apps da Central", arasaka_cfg, True, "Grimório, Ponte, Miragem..."),
+        Source("holo", "Chave e conversas fixadas do Salas", [cfg / "arasaka-holo"], True, "sem a chave, você perde o nick"),
+        Source("arasaka", "Configurações dos apps da Central", arasaka_cfg, True, "Código, Apps do Windows, Máquinas virtuais..."),
         Source("central", "Dados dos módulos da Central", [cfg / "Arasaka Central" / "module-data"], True, "finanças, macros, jogos..."),
-        Source("bridge", "Programas Windows da Ponte", [share / "arasaka-bridge" / "containers"], False, "pode ter vários GB"),
-        Source("vms", "Máquinas virtuais da Miragem", [share / "arasaka-blackwall" / "machines"], False, "discos de dezenas de GB"),
+        Source("bridge", "Programas Windows do Apps do Windows", [share / "arasaka-bridge" / "containers"], False, "pode ter vários GB"),
+        Source("vms", "Máquinas virtuais do Máquinas virtuais", [share / "arasaka-blackwall" / "machines"], False, "discos de dezenas de GB"),
         Source("ssh", "Chaves SSH e Git", [HOME / ".ssh", HOME / ".gitconfig"], True),
     ]
 
@@ -347,7 +347,7 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
     log = open(LOG_DIR / f"relic-{name}.log", "w", encoding="utf-8")
     say = lambda t: (log.write(t + "\n"), log.flush(), on_line and on_line(t))  # noqa: E731
     errors = 0
-    say(f"Âmbar {VERSION} · backup {name} · {len(sources)} origem(ns) · destino {root}")
+    say(f"Backup {VERSION} · backup {name} · {len(sources)} origem(ns) · destino {root}")
     for i, src in enumerate(sources):
         rel = rel_in_snapshot(src)
         target = work / rel
@@ -471,9 +471,9 @@ def set_schedule(on: bool) -> str:
     if on:
         UNIT_DIR.mkdir(parents=True, exist_ok=True)
         exe = HOME / ".local" / "bin" / APP_ID
-        svc.write_text(f"[Unit]\nDescription=Âmbar: backup\n\n[Service]\nType=oneshot\nExecStart={exe} --run\nNice=10\n"
+        svc.write_text(f"[Unit]\nDescription=Backup: backup\n\n[Service]\nType=oneshot\nExecStart={exe} --run\nNice=10\n"
                        "IOSchedulingClass=idle\n", encoding="utf-8")
-        tmr.write_text("[Unit]\nDescription=Âmbar: backup diario\n\n[Timer]\nOnCalendar=daily\nPersistent=true\n"
+        tmr.write_text("[Unit]\nDescription=Backup: backup diario\n\n[Timer]\nOnCalendar=daily\nPersistent=true\n"
                        "RandomizedDelaySec=15min\n\n[Install]\nWantedBy=timers.target\n", encoding="utf-8")
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
         r = subprocess.run(["systemctl", "--user", "enable", "--now", f"{APP_ID}.timer"], capture_output=True, text=True)
@@ -499,11 +499,11 @@ def _schedule_windows(on: bool) -> str:
     data = Path(os.environ.get("LOCALAPPDATA") or HOME) / APP_ID
     pyw, launch = data / "venv" / "Scripts" / "pythonw.exe", data / "launch.pyw"
     if not pyw.is_file() or not launch.is_file():
-        return "instale o Âmbar pelo install.bat (ou pela Central) para usar a agenda"
+        return "instale o Backup pelo install.bat (ou pela Central) para usar a agenda"
     r = ps(f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '\"{launch}\" --run'; "
            "$t = New-ScheduledTaskTrigger -Daily -At 12:00; "
            "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
-           f"Register-ScheduledTask -TaskName '{TASK}' -Description 'Âmbar: backup diário' -Action $a -Trigger $t "
+           f"Register-ScheduledTask -TaskName '{TASK}' -Description 'Backup: backup diário' -Action $a -Trigger $t "
            "-Settings $s -Force | Out-Null")
     return "backup diário ligado (12:00, ou assim que o PC ligar)" if r.returncode == 0 else \
         f"falha ao ligar a agenda: {(r.stderr or r.stdout).strip()[:160]}"
@@ -511,7 +511,7 @@ def _schedule_windows(on: bool) -> str:
 
 def notify(title: str, body: str):
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "-a", "Âmbar", "-i", APP_ID, title, body], capture_output=True)
+        subprocess.run(["notify-send", "-a", "Backup", "-i", APP_ID, title, body], capture_output=True)
 
 
 def run_cli() -> int:
