@@ -1,1 +1,1 @@
-"""ARASAKA RELIC: backups com fotos diárias (rsync + hardlinks) e restauração, com tema Arasaka."""
+"""Backup: backups com fotos diárias (rsync + hardlinks) e restauração."""
