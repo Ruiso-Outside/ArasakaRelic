@@ -1,5 +1,5 @@
 """
-ARASAKA RELIC // nucleo: backups com rsync em "fotos" (snapshots) com hardlinks.
+Âmbar: nucleo: backups com rsync em "fotos" (snapshots) com hardlinks.
 
 Cada backup e uma pasta com a data (DESTINO/ArasakaRelic/<pc>/2026-11-19_083000) que parece uma copia completa,
 mas os arquivos que nao mudaram desde o anterior sao hardlinks: so o que mudou ocupa espaco novo.
@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_ID = "arasaka-relic"
-APP_NAME = "ARASAKA RELIC"
+APP_NAME = "Âmbar"
 VERSION = "1.1.1"
 
 HOME = Path(os.environ.get("ARASAKA_RELIC_HOME") or Path.home())
@@ -95,11 +95,11 @@ def presets() -> list[Source]:
         Source("videos", "Vídeos", [user_dir("VIDEOS", "Videos")], True),
         Source("desktop", "Área de Trabalho", [user_dir("DESKTOP", "Desktop")], True),
         Source("downloads", "Downloads", [user_dir("DOWNLOAD", "Downloads")], False, "costuma ser grande e fácil de baixar de novo"),
-        Source("holo", "Chave e conversas fixadas do Holo", [cfg / "arasaka-holo"], True, "sem a chave, você perde o nick"),
-        Source("arasaka", "Configurações dos apps Arasaka", arasaka_cfg, True, "Daemon, Bridge, Blackwall, tema..."),
+        Source("holo", "Chave e conversas fixadas da Fogueira", [cfg / "arasaka-holo"], True, "sem a chave, você perde o nick"),
+        Source("arasaka", "Configurações dos apps da Central", arasaka_cfg, True, "Grimório, Ponte, Miragem..."),
         Source("central", "Dados dos módulos da Central", [cfg / "Arasaka Central" / "module-data"], True, "finanças, macros, jogos..."),
-        Source("bridge", "Programas Windows do Bridge", [share / "arasaka-bridge" / "containers"], False, "pode ter vários GB"),
-        Source("vms", "Máquinas virtuais do Blackwall", [share / "arasaka-blackwall" / "machines"], False, "discos de dezenas de GB"),
+        Source("bridge", "Programas Windows da Ponte", [share / "arasaka-bridge" / "containers"], False, "pode ter vários GB"),
+        Source("vms", "Máquinas virtuais da Miragem", [share / "arasaka-blackwall" / "machines"], False, "discos de dezenas de GB"),
         Source("ssh", "Chaves SSH e Git", [HOME / ".ssh", HOME / ".gitconfig"], True),
     ]
 
@@ -290,9 +290,9 @@ def dest_status(dest: str) -> tuple[bool, str]:
         return False, "escolha onde guardar os backups"
     d = Path(dest).expanduser()
     if not d.exists():
-        return False, "destino nao encontrado (o HD ou pendrive esta conectado?)"
+        return False, "destino não encontrado (o HD ou pendrive está conectado?)"
     if not os.access(d, os.W_OK):
-        return False, "sem permissao para gravar no destino"
+        return False, "sem permissão para gravar no destino"
     du = shutil.disk_usage(d)
     return True, f"{human(du.free)} livres de {human(du.total)}"
 
@@ -330,7 +330,7 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
         raise RuntimeError(why)
     use_rsync = rsync_ok()
     if not use_rsync and not WIN and not os.environ.get("ARASAKA_RELIC_NO_RSYNC"):
-        raise RuntimeError("o rsync nao esta instalado (sudo apt install rsync)")
+        raise RuntimeError("o rsync não está instalado (sudo apt install rsync)")
     sources = cfg.selected_paths()
     if not sources:
         raise RuntimeError("nada selecionado para salvar")
@@ -347,7 +347,7 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
     log = open(LOG_DIR / f"relic-{name}.log", "w", encoding="utf-8")
     say = lambda t: (log.write(t + "\n"), log.flush(), on_line and on_line(t))  # noqa: E731
     errors = 0
-    say(f"ARASAKA RELIC {VERSION} · backup {name} · {len(sources)} origem(ns) · destino {root}")
+    say(f"Âmbar {VERSION} · backup {name} · {len(sources)} origem(ns) · destino {root}")
     for i, src in enumerate(sources):
         rel = rel_in_snapshot(src)
         target = work / rel
@@ -372,7 +372,7 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
             bad = py_sync(src, target, prev_rel, cfg["excludes"] or [], tick)
             if bad:
                 errors += 1
-                say(f"!! {bad} arquivo(s) nao copiado(s) em {src} (em uso ou sem permissao)")
+                say(f"!! {bad} arquivo(s) não copiado(s) em {src} (em uso ou sem permissão)")
             continue
         p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         buf = ""
@@ -395,7 +395,7 @@ def run_backup(cfg: Config, on_progress=None, on_line=None) -> Snapshot:
         code = p.wait()
         if code not in (0, 24):          # 24 = arquivos que sumiram durante a copia (normal)
             errors += 1
-            say(f"!! rsync terminou com codigo {code} em {src}")
+            say(f"!! rsync terminou com código {code} em {src}")
     size, files = 0, 0
     for r, _d, fs in os.walk(work):
         for f in fs:
@@ -440,7 +440,7 @@ def restore(snapshot: Path, inside: Path, target: Path | None = None, on_line=No
     dst.parent.mkdir(parents=True, exist_ok=True)
     if not rsync_ok():
         if not WIN and not os.environ.get("ARASAKA_RELIC_NO_RSYNC"):
-            raise RuntimeError("o rsync nao esta instalado")
+            raise RuntimeError("o rsync não está instalado")
         if inside.is_dir():
             shutil.copytree(inside, dst, dirs_exist_ok=True, copy_function=shutil.copy2)
         else:
@@ -451,7 +451,7 @@ def restore(snapshot: Path, inside: Path, target: Path | None = None, on_line=No
     args = ["rsync", "-a", str(inside) + ("/" if inside.is_dir() else ""), str(dst) + ("/" if inside.is_dir() else "")]
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode not in (0, 24):
-        raise RuntimeError(r.stderr.strip()[-300:] or f"rsync terminou com codigo {r.returncode}")
+        raise RuntimeError(r.stderr.strip()[-300:] or f"rsync terminou com código {r.returncode}")
     if on_line:
         on_line(f"■ restaurado: {dst}")
     return dst
@@ -467,22 +467,22 @@ def set_schedule(on: bool) -> str:
         return _schedule_windows(on)
     svc, tmr = UNIT_DIR / f"{APP_ID}.service", UNIT_DIR / f"{APP_ID}.timer"
     if not shutil.which("systemctl"):
-        return "este sistema nao tem o systemd: a agenda nao funciona aqui"
+        return "este sistema não tem o systemd: a agenda não funciona aqui"
     if on:
         UNIT_DIR.mkdir(parents=True, exist_ok=True)
         exe = HOME / ".local" / "bin" / APP_ID
-        svc.write_text(f"[Unit]\nDescription=ARASAKA RELIC: backup\n\n[Service]\nType=oneshot\nExecStart={exe} --run\nNice=10\n"
+        svc.write_text(f"[Unit]\nDescription=Âmbar: backup\n\n[Service]\nType=oneshot\nExecStart={exe} --run\nNice=10\n"
                        "IOSchedulingClass=idle\n", encoding="utf-8")
-        tmr.write_text("[Unit]\nDescription=ARASAKA RELIC: backup diario\n\n[Timer]\nOnCalendar=daily\nPersistent=true\n"
+        tmr.write_text("[Unit]\nDescription=Âmbar: backup diario\n\n[Timer]\nOnCalendar=daily\nPersistent=true\n"
                        "RandomizedDelaySec=15min\n\n[Install]\nWantedBy=timers.target\n", encoding="utf-8")
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
         r = subprocess.run(["systemctl", "--user", "enable", "--now", f"{APP_ID}.timer"], capture_output=True, text=True)
-        return "backup diario ligado" if r.returncode == 0 else f"falha ao ligar a agenda: {r.stderr.strip()[:160]}"
+        return "backup diário ligado" if r.returncode == 0 else f"falha ao ligar a agenda: {r.stderr.strip()[:160]}"
     subprocess.run(["systemctl", "--user", "disable", "--now", f"{APP_ID}.timer"], capture_output=True)
     for f in (svc, tmr):
         f.unlink(missing_ok=True)
     subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
-    return "backup diario desligado"
+    return "backup diário desligado"
 
 
 TASK = "Arasaka Relic"
@@ -495,23 +495,23 @@ def _schedule_windows(on: bool) -> str:
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if not on:
         ps(f"Unregister-ScheduledTask -TaskName '{TASK}' -Confirm:$false -ErrorAction SilentlyContinue")
-        return "backup diario desligado"
+        return "backup diário desligado"
     data = Path(os.environ.get("LOCALAPPDATA") or HOME) / APP_ID
     pyw, launch = data / "venv" / "Scripts" / "pythonw.exe", data / "launch.pyw"
     if not pyw.is_file() or not launch.is_file():
-        return "instale o Relic pelo install.bat (ou pela Arasaka Central) para usar a agenda"
+        return "instale o Âmbar pelo install.bat (ou pela Central) para usar a agenda"
     r = ps(f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '\"{launch}\" --run'; "
            "$t = New-ScheduledTaskTrigger -Daily -At 12:00; "
            "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
-           f"Register-ScheduledTask -TaskName '{TASK}' -Description 'ARASAKA RELIC: backup diario' -Action $a -Trigger $t "
+           f"Register-ScheduledTask -TaskName '{TASK}' -Description 'Âmbar: backup diário' -Action $a -Trigger $t "
            "-Settings $s -Force | Out-Null")
-    return "backup diario ligado (12:00, ou assim que o PC ligar)" if r.returncode == 0 else \
+    return "backup diário ligado (12:00, ou assim que o PC ligar)" if r.returncode == 0 else \
         f"falha ao ligar a agenda: {(r.stderr or r.stdout).strip()[:160]}"
 
 
 def notify(title: str, body: str):
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "-a", "Arasaka Relic", "-i", APP_ID, title, body], capture_output=True)
+        subprocess.run(["notify-send", "-a", "Âmbar", "-i", APP_ID, title, body], capture_output=True)
 
 
 def run_cli() -> int:

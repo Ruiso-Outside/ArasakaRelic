@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#   ARASAKA RELIC // instalador Windows
+#   Âmbar: instalador Windows
 #   Uso:  clique duas vezes em install.bat
 #         (ou: powershell -ExecutionPolicy Bypass -File install.ps1)
 # ============================================================
@@ -9,13 +9,13 @@ $Dir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Data = Join-Path $env:LOCALAPPDATA $App
 $Bin  = Join-Path $Data 'bin'
 
-function Step($t) { Write-Host ""; Write-Host "[$script:n] $t" -ForegroundColor Red; $script:n++ }
+function Step($t) { Write-Host ""; Write-Host "[$script:n] $t" -ForegroundColor Cyan; $script:n++ }
 function Ok($t)   { Write-Host "     ■ $t" -ForegroundColor Gray }
 function Warn($t) { Write-Host "     !! $t" -ForegroundColor Yellow }
 $script:n = 1
 
 Write-Host ""
-Write-Host "   A R A S A K A   R E L I C" -ForegroundColor Red
+Write-Host "   Âmbar" -ForegroundColor Cyan
 Write-Host "   Backups com fotos diarias" -ForegroundColor DarkGray
 
 if (-not (Test-Path (Join-Path $Dir 'arasaka_relic\app.py'))) { throw "Arquivos do app nao encontrados em $Dir" }
@@ -79,20 +79,25 @@ if (-not ($up -split ';' | Where-Object { $_ -eq $Bin })) {
 
 # atalhos
 $ws = New-Object -ComObject WScript.Shell
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Arasaka Relic.lnk'
-$desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Arasaka Relic.lnk'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Âmbar.lnk'
+$desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Âmbar.lnk'
+foreach ($d in @('Programs', 'Desktop')) {   # o atalho de antes do nome novo
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path ([Environment]::GetFolderPath($d)) 'Arasaka Relic.lnk')
+}
 foreach ($lnk in @($menu, $desk)) {
-    $s = $ws.CreateShortcut($lnk)
+    $tmp = Join-Path (Split-Path -Parent $lnk) "$App.lnk"   # salva sem acento e renomeia: o WScript falha com acento em alguns idiomas
+    $s = $ws.CreateShortcut($tmp)
     $s.TargetPath = $pyw
     $s.Arguments = "`"$launch`""
     $s.WorkingDirectory = $env:USERPROFILE
     if (Test-Path $ico) { $s.IconLocation = $ico }
-    $s.Description = 'Arasaka Relic - Backups com fotos diarias'
+    $s.Description = 'Âmbar - Backups com fotos diarias'
     $s.Save()
+    Move-Item -Force $tmp $lnk
 }
 Ok "atalhos no Menu Iniciar e na Area de Trabalho"
 
 Write-Host ""
-Write-Host " ■ INSTALACAO CONCLUIDA" -ForegroundColor Red
-Write-Host "   Abra 'Arasaka Relic' no Menu Iniciar."
+Write-Host " ■ Pronto" -ForegroundColor Cyan
+Write-Host "   Abra 'Âmbar' no Menu Iniciar."
 Write-Host ""

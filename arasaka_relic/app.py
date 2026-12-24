@@ -1,5 +1,5 @@
 """
-ARASAKA RELIC // interface (PySide6 / Qt 6).
+Âmbar: interface (PySide6 / Qt 6).
 """
 from __future__ import annotations
 
@@ -14,19 +14,13 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialo
 
 from . import core, fx
 from .core import APP_NAME, VERSION, Config
-from .kit import CutFrame, Page, SidebarBrand, button, label, load_fonts, spaced, stylesheet
+from .kit import Page, Panel, SidebarBrand, button, label, load_fonts, qss, stylesheet, toast_style
 
-EXTRA_QSS = """
-QSpinBox { background: #050506; border: 1px solid #2a2a31; padding: 7px 8px; selection-background-color: #e3121f; }
-QSpinBox:focus { border-color: #e3121f; }
-QPlainTextEdit { background: #050506; border: 1px solid #2a2a31; color: #ececf0; padding: 6px; selection-background-color: #e3121f; }
-QPlainTextEdit:focus { border-color: #e3121f; }
-QPlainTextEdit#log { background: #030304; border: 1px solid #1d1d22; color: #c9c9cf; }
-QProgressBar { background: #0b0b0d; border: 1px solid #2a2a31; height: 10px; text-align: center; color: transparent; }
-QProgressBar::chunk { background: #e3121f; }
-QListWidget#snaps::item { padding: 12px 10px; border-bottom: 1px solid #16161a; }
-QListWidget#snaps::item:selected { background: rgba(227,18,31,0.18); border-left: 3px solid #e3121f; }
-"""
+EXTRA_QSS = qss("""
+QPlainTextEdit#log { background: #0c2630; border: 1px solid #1d4753; color: #c0d3ce; }
+QListWidget#snaps::item { padding: 12px 10px; border-bottom: 1px solid #163a46; }
+QListWidget#snaps::item:selected { background: @accent-soft; }
+""")
 
 
 class Task(QThread):
@@ -48,11 +42,11 @@ class Task(QThread):
 # ================================================================ paginas
 class SnapshotsPage(Page):
     def __init__(self, win):
-        super().__init__(win, "BACKUPS", "Cada backup é uma foto completa da data; só o que mudou ocupa espaço novo", "RELIC://ENGRAMS")
-        self.state = CutFrame(cut=12)
+        super().__init__(win, "Backups", "Cada backup é uma foto completa da data; só o que mudou ocupa espaço novo")
+        self.state = Panel(radius=14)
         sl = QVBoxLayout(self.state)
         sl.setContentsMargins(18, 14, 18, 14)
-        self.status = label("", px=1.5, bold=True)
+        self.status = label("", bold=True)
         self.sub = label("", "muted", wrap=True)
         sl.addWidget(self.status)
         sl.addWidget(self.sub)
@@ -62,12 +56,12 @@ class SnapshotsPage(Page):
         sl.addWidget(self.bar)
         self.lay.addWidget(self.state)
         row = QHBoxLayout()
-        self.run_btn = button("FAZER BACKUP AGORA", "primary", self.run_backup)
+        self.run_btn = button("Fazer backup agora", "primary", self.run_backup)
         row.addWidget(self.run_btn)
-        row.addWidget(button("RESTAURAR...", None, self.restore))
-        row.addWidget(button("ABRIR PASTA", None, self.open_folder))
+        row.addWidget(button("Restaurar...", None, self.restore))
+        row.addWidget(button("Abrir pasta", None, self.open_folder))
         row.addStretch()
-        row.addWidget(button("EXCLUIR", "danger", self.delete))
+        row.addWidget(button("Excluir", "danger", self.delete))
         self.lay.addLayout(row)
         self.list = QListWidget()
         self.list.setObjectName("snaps")
@@ -87,23 +81,23 @@ class SnapshotsPage(Page):
         ok, why = core.dest_status(cfg["dest"])
         last = cfg["last"]
         if not cfg["dest"]:
-            self.status.setText("■  NENHUM DESTINO")
-            self.sub.setText("Escolha um HD externo, pendrive ou pasta em 03 DESTINO E AGENDA.")
+            self.status.setText("Nenhum destino")
+            self.sub.setText("Escolha um HD externo, pendrive ou pasta em Destino e agenda.")
         elif not ok:
-            self.status.setText("■  DESTINO OFFLINE")
+            self.status.setText("Destino não conectado")
             self.sub.setText(f"{cfg['dest']}: {why}")
         else:
-            self.status.setText("■  ULTIMO BACKUP: " + (core.time.strftime("%d/%m/%Y %H:%M", core.time.strptime(last["when"], core.STAMP))
-                                                         + ("" if last.get("status") == "ok" else " (com avisos)") if last else "NENHUM AINDA"))
+            self.status.setText("Último backup: " + (core.time.strftime("%d/%m/%Y %H:%M", core.time.strptime(last["when"], core.STAMP))
+                                                         + ("" if last.get("status") == "ok" else " (com avisos)") if last else "Nenhum ainda"))
             self.sub.setText(f"{cfg['dest']} · {why} · guarda os {cfg['keep']} mais novos" + (" · backup diário ligado" if cfg["schedule"] else ""))
         self.run_btn.setEnabled(ok and self.task is None)
         self.list.clear()
         for s in core.list_snapshots(cfg["dest"]) if ok else []:
-            it = QListWidgetItem(f"{s.label}      {s.files} arquivos · {core.human(s.size)} novos" + ("" if s.status == "ok" else "   ·   PARCIAL"))
+            it = QListWidgetItem(f"{s.label}      {s.files} arquivos · {core.human(s.size)} novos" + ("" if s.status == "ok" else "   ·   parcial"))
             it.setData(Qt.UserRole, s)
             self.list.addItem(it)
         if ok and not self.list.count():
-            self.list.addItem("Nenhum backup ainda. Clique em FAZER BACKUP AGORA.")
+            self.list.addItem("Nenhum backup ainda. Clique em Fazer backup agora.")
 
     def current(self):
         it = self.list.currentItem()
@@ -120,7 +114,7 @@ class SnapshotsPage(Page):
         self.bar.setValue(0)
         self.bar.show()
         self.run_btn.setEnabled(False)
-        self.status.setText("■  FAZENDO BACKUP...")
+        self.status.setText("Fazendo backup...")
         t = Task(core.run_backup, self.win.cfg)
         t.kw = {"on_progress": lambda p, txt: t.progress.emit(p, txt), "on_line": lambda ln: t.line.emit(ln)}
         t.progress.connect(lambda p, txt: (self.bar.setValue(int(p * 1000)), self.sub.setText(txt)))
@@ -162,10 +156,10 @@ class SnapshotsPage(Page):
         mb.setText(f"Restaurar {inside.name} do backup de {s.label}?")
         mb.setInformativeText(f"No lugar original ({orig}), os arquivos com o mesmo nome são substituídos pela versão do backup. "
                               "Nada a mais é apagado.")
-        here = mb.addButton("NO LUGAR ORIGINAL", QMessageBox.AcceptRole)
+        here = mb.addButton("No lugar original", QMessageBox.AcceptRole)
         here.setProperty("kind", "primary")
-        other = mb.addButton("EM OUTRA PASTA...", QMessageBox.ActionRole)
-        mb.addButton("CANCELAR", QMessageBox.RejectRole)
+        other = mb.addButton("Em outra pasta...", QMessageBox.ActionRole)
+        mb.addButton("Cancelar", QMessageBox.RejectRole)
         mb.exec()
         target = None
         if mb.clickedButton() is other:
@@ -196,15 +190,15 @@ class SnapshotsPage(Page):
 
 class SourcesPage(Page):
     def __init__(self, win):
-        super().__init__(win, "O QUE SALVAR", "Pastas e dados que entram em cada backup", "RELIC://SOURCES")
+        super().__init__(win, "O que salvar", "Pastas e dados que entram em cada backup")
         self.box = QVBoxLayout()
         self.box.setSpacing(6)
         self.lay.addLayout(self.box)
         row = QHBoxLayout()
-        row.addWidget(button("ADICIONAR PASTA...", None, self.add_folder))
+        row.addWidget(button("Adicionar pasta...", None, self.add_folder))
         row.addStretch()
         self.lay.addLayout(row)
-        self.lay.addWidget(label("NÃO SALVAR (um padrão por linha, ex.: *.iso  ou  node_modules/)", "muted", 1.5, 12, True))
+        self.lay.addWidget(label("NÃO SALVAR (um padrão por linha, ex.: *.iso  ou  node_modules/)", "muted", 14, True))
         self.excl = QPlainTextEdit()
         self.excl.setMaximumHeight(120)
         self.excl.textChanged.connect(self._save_excludes)
@@ -230,9 +224,9 @@ class SourcesPage(Page):
             row = QWidget()
             h = QHBoxLayout(row)
             h.setContentsMargins(0, 0, 0, 0)
-            h.addWidget(label(f"■  {p}", px=0.5))
+            h.addWidget(label(f"■  {p}"))
             h.addStretch()
-            h.addWidget(button("REMOVER", None, lambda pp=p: self._remove(pp)))
+            h.addWidget(button("Remover", None, lambda pp=p: self._remove(pp)))
             self.box.addWidget(row)
         self.excl.blockSignals(True)
         self.excl.setPlainText("\n".join(cfg["excludes"] or []))
@@ -258,26 +252,26 @@ class SourcesPage(Page):
 
 class DestPage(Page):
     def __init__(self, win):
-        super().__init__(win, "DESTINO E AGENDA", "Onde os backups ficam e quando são feitos", "RELIC://VAULT")
-        card = CutFrame(cut=12)
+        super().__init__(win, "Destino e agenda", "Onde os backups ficam e quando são feitos")
+        card = Panel(radius=14)
         cl = QVBoxLayout(card)
         cl.setContentsMargins(18, 14, 18, 16)
-        cl.addWidget(label("DESTINO", px=2, bold=True))
+        cl.addWidget(label("Destino", bold=True))
         cl.addWidget(label("Use um HD externo ou pendrive: um backup no mesmo disco do sistema não protege contra defeito no disco.", "muted", wrap=True))
         row = QHBoxLayout()
         self.dest = QLineEdit()
         self.dest.setReadOnly(True)
         row.addWidget(self.dest, 1)
-        row.addWidget(button("ESCOLHER...", "primary", self.pick))
+        row.addWidget(button("Escolher...", "primary", self.pick))
         cl.addLayout(row)
         self.dest_info = label("", "muted")
         cl.addWidget(self.dest_info)
         self.lay.addWidget(card)
 
-        card2 = CutFrame(cut=12)
+        card2 = Panel(radius=14)
         c2 = QVBoxLayout(card2)
         c2.setContentsMargins(18, 14, 18, 16)
-        c2.addWidget(label("QUANTOS GUARDAR", px=2, bold=True))
+        c2.addWidget(label("Quantos guardar", bold=True))
         r2 = QHBoxLayout()
         self.keep = QSpinBox()
         self.keep.setRange(1, 365)
@@ -288,14 +282,14 @@ class DestPage(Page):
         c2.addLayout(r2)
         self.lay.addWidget(card2)
 
-        card3 = CutFrame(cut=12)
+        card3 = Panel(radius=14)
         c3 = QVBoxLayout(card3)
         c3.setContentsMargins(18, 14, 18, 16)
-        c3.addWidget(label("AGENDA", px=2, bold=True))
+        c3.addWidget(label("Agenda", bold=True))
         self.sched = QCheckBox("Fazer backup todo dia sozinho (se o PC estiver desligado, faz quando ligar)")
         self.sched.toggled.connect(self.toggle_schedule)
         c3.addWidget(self.sched)
-        c3.addWidget(label("Se o destino não estiver conectado na hora, o Relic avisa e tenta no dia seguinte.", "muted", wrap=True))
+        c3.addWidget(label("Se o destino não estiver conectado na hora, o Âmbar avisa e tenta no dia seguinte.", "muted", wrap=True))
         self.lay.addWidget(card3)
         self.lay.addStretch()
 
@@ -341,36 +335,35 @@ class MainWindow(QMainWindow):
         sl = QVBoxLayout(side)
         sl.setContentsMargins(0, 0, 0, 14)
         sl.setSpacing(2)
-        sl.addWidget(SidebarBrand("RELIC"))
+        sl.addWidget(SidebarBrand())
         sl.addSpacing(10)
         self.nav = QButtonGroup(self)
         self.stack = QStackedWidget()
         self.pages = {"snaps": SnapshotsPage(self), "sources": SourcesPage(self), "dest": DestPage(self)}
-        for i, (key, text) in enumerate([("snaps", "BACKUPS"), ("sources", "O QUE SALVAR"), ("dest", "DESTINO E AGENDA")]):
-            b = QPushButton(f"{i + 1:02d}   {text}")
+        for i, (key, text) in enumerate([("snaps", "Backups"), ("sources", "O que salvar"), ("dest", "Destino e agenda")]):
+            b = QPushButton(text)
             b.setObjectName("nav")
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
-            spaced(b, 2.5)
             b.clicked.connect(lambda _=False, k=key: self.go(k))
             self.nav.addButton(b, i)
             sl.addWidget(b)
             self.stack.addWidget(self.pages[key])
         sl.addStretch()
         if core.WIN and not core.rsync_ok():   # Windows: copia em Python com hardlinks (nao precisa do rsync)
-            rs = label("■  COPIA NATIVA · HARDLINKS", "muted", 1.5, 11, True)
+            rs = label("Cópia nativa do Windows", "muted", 14, True)
         else:
-            rs = label("■  RSYNC" + (" · ONLINE" if core.rsync_ok() else " AUSENTE"), "muted" if core.rsync_ok() else "red", 1.5, 11, True)
+            rs = label("rsync" + (" · pronto" if core.rsync_ok() else " ausente"), "muted" if core.rsync_ok() else "error", 14, True)
         rs.setContentsMargins(20, 0, 0, 0)
         sl.addWidget(rs)
-        ver = label(f"RELIC v{VERSION}", "dim", 2, 11)
+        ver = label(f"Versão {VERSION}", "dim", 14)
         ver.setContentsMargins(20, 0, 0, 0)
         sl.addWidget(ver)
         h.addWidget(side)
         h.addWidget(self.stack, 1)
         self.setCentralWidget(root)
         self.toast_lbl = QLabel(self)
-        self.toast_lbl.setStyleSheet("background:#000; border:1px solid #e3121f; padding:10px 18px; color:#ececf0;")
+        self.toast_lbl.setStyleSheet(toast_style())
         self.toast_lbl.hide()
         self.go("snaps" if cfg["dest"] else "dest")
 
@@ -381,7 +374,6 @@ class MainWindow(QMainWindow):
 
     def toast(self, text: str):
         self.toast_lbl.setText(text)
-        spaced(self.toast_lbl, 1)
         self.toast_lbl.adjustSize()
         self.toast_lbl.move(self.width() - self.toast_lbl.width() - 24, 20)
         self.toast_lbl.raise_()
@@ -392,9 +384,9 @@ class MainWindow(QMainWindow):
         mb = QMessageBox(self)
         mb.setWindowTitle(title)
         mb.setText(text)
-        yes = mb.addButton("CONFIRMAR", QMessageBox.AcceptRole)
+        yes = mb.addButton("Confirmar", QMessageBox.AcceptRole)
         yes.setProperty("kind", "danger")
-        mb.addButton("CANCELAR", QMessageBox.RejectRole)
+        mb.addButton("Cancelar", QMessageBox.RejectRole)
         mb.exec()
         return mb.clickedButton() is yes
 

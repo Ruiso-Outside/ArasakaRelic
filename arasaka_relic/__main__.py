@@ -1,5 +1,5 @@
 """
-ARASAKA RELIC // ponto de entrada.
+Âmbar: ponto de entrada.
 
   arasaka-relic          abre a interface
   arasaka-relic --run    faz um backup sem janela (usado pela agenda diária)
